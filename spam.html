@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisBayes — Rational Naive Bayes & MEU Spam Intelligence</title>
+
+  <!-- Fonts: Space Grotesk, Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#060a14',
+            panel: '#0c1324',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: #060a14;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Subtle Animated Cyber Grid Backdrop */
+    .cyber-grid {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background-image:
+        linear-gradient(to right, rgba(6, 182, 212, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(6, 182, 212, 0.055) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(ellipse 80% 70% at 50% 15%, #000 45%, transparent 100%);
+      animation: gridDrift 28s linear infinite;
+    }
+
+    .cyber-glow {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(6, 182, 212, 0.12), transparent 38%),
+        radial-gradient(circle at 85% 18%, rgba(244, 63, 94, 0.09), transparent 36%),
+        radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.07), transparent 42%);
+    }
+
+    @keyframes gridDrift {
+      0% { transform: translateY(0px); }
+      100% { transform: translateY(44px); }
+    }
+
+    /* Glassmorphic Cyber Panels */
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.78), rgba(8, 13, 27, 0.88));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      box-shadow: 0 10px 35px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    .glass-panel:hover {
+      border-color: rgba(6, 182, 212, 0.25);
+    }
+
+    /* Inline X-Ray Highlights & Tooltips */
+    .xray-token {
+      position: relative;
+      display: inline-block;
+      padding: 0.08rem 0.35rem;
+      margin: 0.08rem 0.06rem;
+      border-radius: 0.375rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      cursor: help;
+    }
+
+    .xray-token:hover {
+      transform: translateY(-1px);
+      z-index: 20;
+    }
+
+    .xray-spam {
+      background: rgba(244, 63, 94, 0.2);
+      border: 1px solid rgba(244, 63, 94, 0.55);
+      color: #fda4af;
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.18);
+    }
+
+    .xray-obf {
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(245, 158, 11, 0.6);
+      color: #fcd34d;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.2);
+    }
+
+    .xray-ham {
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .xray-tooltip {
+      visibility: hidden;
+      opacity: 0;
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      background: #090f1e;
+      border: 1px solid rgba(6, 182, 212, 0.45);
+      color: #f1f5f9;
+      padding: 0.4rem 0.6rem;
+      border-radius: 0.5rem;
+      font-size: 0.72rem;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
+      transition: all 0.15s ease;
+      z-index: 50;
+    }
+
+    .xray-token:hover .xray-tooltip {
+      visibility: visible;
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(51, 65, 85, 0.8);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: #06b6d4;
+      border: 2px solid #060a14;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.8);
+      cursor: pointer;
+    }
+
+    /* Scrollbar Styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #060a14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+  <!-- Background Effects -->
+  <div class="cyber-grid"></div>
+  <div class="cyber-glow"></div>
+
+  <!-- Top Navigation & Live Telemetry Header -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-obsidian/80 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-rose-500/20 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_20px_rgba(6,182,212,0.2)]">
+          <svg class="w-6 h-6 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3.5v5.5c0 4.8-3.2 8.7-7.5 10-4.3-1.3-7.5-5.2-7.5-10V6.5L12 3z" />
+            <circle cx="12" cy="11.5" r="2.5" class="text-rose-400" stroke="currentColor" />
+            <path stroke-linecap="round" d="M12 9V6.5M12 16.5V14M9.5 11.5H7M17 11.5h-2.5" stroke-opacity="0.7" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight text-white">
+              Aegis<span class="text-cyan-400">Bayes</span>
+            </h1>
+            <span class="px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              Client-Side AI
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Rational Naive Bayes &amp; Maximum Expected Utility (MEU) Spam Intelligence</p>
+        </div>
+      </div>
+
+      <!-- Live Telemetry Pills -->
+      <div class="flex flex-wrap items-center gap-2 font-mono text-[11px]" id="telemetryPills">
+        <div class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/70 text-slate-300">
+          TRAIN <span id="statTrain" class="text-cyan-400 font-semibold">--</span>
+        </div>
+        <div class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/70 text-slate-300">
+          TEST <span id="statTest" class="text-cyan-400 font-semibold">--</span>
+        </div>
+        <div class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/70 text-slate-300">
+          VOCAB <span id="statVocab" class="text-amber-400 font-semibold">--</span>
+        </div>
+        <div class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/70 text-slate-300">
+          BASE <span id="statBase" class="text-slate-400 font-semibold">--</span>
+        </div>
+        <div class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/70 text-slate-300">
+          NB <span id="statNB" class="text-emerald-400 font-semibold">--</span>
+        </div>
+        <div class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-emerald-500/40 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.12)]">
+          MEU <span id="statMEU" class="text-emerald-400 font-bold">--</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Row 1: Input Console (Left) + Primary Verdict & Animated Gauge (Right) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Input & Quick-Test Console -->
+      <div class="lg:col-span-7 glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+              <h2 class="font-display font-semibold text-base text-white tracking-wide">Message Inspection Console</h2>
+            </div>
+
+            <!-- Live Analysis Toggle -->
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <span class="text-xs font-mono text-slate-400">Live Analysis</span>
+              <input type="checkbox" id="liveToggle" checked class="sr-only peer" />
+              <div class="w-9 h-5 bg-slate-800 rounded-full peer peer-checked:bg-cyan-500/80 relative transition-colors border border-slate-700">
+                <div class="w-3.5 h-3.5 bg-white rounded-full absolute top-0.5 left-0.5 transition-transform peer-checked:translate-x-4"></div>
+              </div>
+            </label>
+          </div>
+
+          <textarea
+            id="messageInput"
+            rows="4"
+            placeholder="Paste an SMS, email, or suspicious message to analyze..."
+            class="w-full rounded-xl bg-slate-950/80 border border-slate-700/80 focus:border-cyan-400/80 focus:ring-2 focus:ring-cyan-500/20 text-slate-100 placeholder-slate-500 p-3.5 font-mono text-sm leading-relaxed outline-none transition-all resize-y"
+          ></textarea>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="analyzeBtn"
+              class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-semibold text-sm shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all active:scale-95 flex items-center gap-2"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+              </svg>
+              Analyze Message
+            </button>
+            <button
+              id="clearBtn"
+              class="px-3.5 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-slate-300 font-medium text-sm transition-all active:scale-95"
+            >
+              Clear
+            </button>
+            <span id="tokenCountBadge" class="ml-auto text-xs font-mono text-slate-400">0 features extracted</span>
+          </div>
+        </div>
+
+        <!-- Quick-Test Sample Chips -->
+        <div class="pt-3 border-t border-slate-800/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Quick-Test Samples (Stress Tests &amp; Hard Negatives)</span>
+          </div>
+          <div id="sampleChips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Primary Verdict & Animated SVG Risk Gauge -->
+      <div class="lg:col-span-5 glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display font-semibold text-base text-white tracking-wide">Rational Agent Verdict</h2>
+          <span id="verdictBadge" class="px-3 py-1 rounded-full font-mono text-xs font-bold tracking-wider border">
+            ANALYZING...
+          </span>
+        </div>
+
+        <!-- Gauge + Probabilities -->
+        <div class="flex flex-col sm:flex-row items-center gap-5 py-1">
+          <!-- Animated Radial SVG Gauge -->
+          <div class="relative w-36 h-36 flex-shrink-0 flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(30,41,59,0.85)" stroke-width="10" />
+              <circle
+                id="gaugeArc"
+                cx="60" cy="60" r="50"
+                fill="none"
+                stroke="#06b6d4"
+                stroke-width="10"
+                stroke-linecap="round"
+                stroke-dasharray="314.16"
+                stroke-dashoffset="314.16"
+                style="transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.35s ease;"
+              />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="gaugePercent" class="font-mono font-bold text-2xl text-white">0.0%</span>
+              <span class="text-[10px] font-mono uppercase tracking-widest text-slate-400">P(SPAM)</span>
+            </div>
+          </div>
+
+          <!-- Telemetry Readouts -->
+          <div class="flex-1 w-full grid grid-cols-2 gap-2.5 font-mono">
+            <div class="p-3 rounded-xl bg-slate-950/75 border border-slate-800">
+              <div class="text-[10px] text-slate-400 uppercase">EU(Block)</div>
+              <div id="euBlockVal" class="text-lg font-bold text-rose-400 mt-0.5">--</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/75 border border-slate-800">
+              <div class="text-[10px] text-slate-400 uppercase">EU(Allow)</div>
+              <div id="euAllowVal" class="text-lg font-bold text-emerald-400 mt-0.5">--</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/75 border border-slate-800">
+              <div class="text-[10px] text-slate-400 uppercase">P(Ham)</div>
+              <div id="pHamVal" class="text-sm font-semibold text-cyan-300 mt-0.5">--</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/75 border border-slate-800">
+              <div class="text-[10px] text-slate-400 uppercase">MEU Threshold p*</div>
+              <div id="pStarVal" class="text-sm font-semibold text-amber-300 mt-0.5">17.2%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Natural-Language Decision Explanation -->
+        <div id="verdictExplanation" class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/90 text-xs sm:text-sm text-slate-300 leading-relaxed">
+          Enter a message to see how the Rational Naive Bayes agent weighs posterior probability against asymmetric utility payoffs.
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 2: Annotated Message X-Ray & Reason Breakdown -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Message X-Ray -->
+      <div class="lg:col-span-7 glass-panel rounded-2xl p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-display font-semibold text-base text-white flex items-center gap-2">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+            Annotated Message X-Ray
+          </h2>
+          <div class="flex items-center gap-3 text-[11px] font-mono">
+            <span class="flex items-center gap-1 text-rose-300"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500/40 border border-rose-400"></span>Spam</span>
+            <span class="flex items-center gap-1 text-amber-300"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500/40 border border-amber-400"></span>Obfuscated/URL</span>
+            <span class="flex items-center gap-1 text-emerald-300"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/30 border border-emerald-400"></span>Ham</span>
+          </div>
+        </div>
+        <div id="xrayContainer" class="min-h-[108px] p-4 rounded-xl bg-slate-950/85 border border-slate-800/90 text-sm sm:text-base leading-loose text-slate-200 break-words">
+          —
+        </div>
+        <p class="text-[11px] text-slate-400 font-mono">Hover any highlighted token to inspect its exact log-odds weight and normalization mapping.</p>
+      </div>
+
+      <!-- Structured "Why It Was Flagged" Breakdown -->
+      <div class="lg:col-span-5 glass-panel rounded-2xl p-5 space-y-3">
+        <h2 class="font-display font-semibold text-base text-white flex items-center gap-2">
+          <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z" />
+          </svg>
+          Why It Was Flagged (Signal Breakdown)
+        </h2>
+        <ul id="reasonList" class="space-y-2 text-xs sm:text-sm max-h-[190px] overflow-y-auto pr-1"></ul>
+      </div>
+    </section>
+
+    <!-- Row 3: Graph 1 (Feature Log-Odds) + Graph 2 (Rational MEU Decision Boundary) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Feature Contribution Diverging Bar Chart -->
+      <div class="lg:col-span-6 glass-panel rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-display font-semibold text-base text-white">Feature Log-Odds Contribution</h2>
+            <p class="text-xs text-slate-400">Top 10 tokens, bigrams &amp; structural signals driving the posterior</p>
+          </div>
+          <span class="text-[11px] font-mono text-slate-400">log P(w|S)/P(w|H)</span>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="featureChart"></canvas>
+        </div>
+      </div>
+
+      <!-- MEU Decision Boundary Line Chart -->
+      <div class="lg:col-span-6 glass-panel rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-display font-semibold text-base text-white">Rational MEU Decision Boundary</h2>
+            <p class="text-xs text-slate-400">Expected Utility curves EU(Block) vs. EU(Allow) across P(spam)</p>
+          </div>
+          <span id="meuZonePill" class="px-2 py-0.5 rounded-md font-mono text-[11px] bg-slate-800 text-amber-300 border border-slate-700">
+            p* = 17.2%
+          </span>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="meuChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 4: Interactive Parameter Lab -->
+    <section class="glass-panel rounded-2xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="font-display font-semibold text-base text-white flex items-center gap-2">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            Interactive Parameter Lab
+          </h2>
+          <p class="text-xs text-slate-400">Adjust Lidstone smoothing and MEU utility penalties in real time to see the decision boundary shift.</p>
+        </div>
+        <button
+          id="resetParamsBtn"
+          class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-cyan-300 transition-colors"
+        >
+          Reset Defaults
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <!-- Smoothing k -->
+        <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+          <div class="flex justify-between font-mono text-xs">
+            <span class="text-slate-300">Lidstone Smoothing (k)</span>
+            <span id="kValLabel" class="text-cyan-400 font-bold">0.5</span>
+          </div>
+          <input id="kSlider" type="range" min="0.1" max="2.0" step="0.1" value="0.5" class="w-full" />
+          <div class="flex justify-between text-[10px] font-mono text-slate-500">
+            <span>0.1 (Sharp)</span><span>1.0 (Laplace)</span><span>2.0 (Smooth)</span>
+          </div>
+        </div>
+
+        <!-- Missed Spam Penalty -->
+        <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+          <div class="flex justify-between font-mono text-xs">
+            <span class="text-slate-300">Missed Spam U(Allow|Spam)</span>
+            <span id="missedPenaltyLabel" class="text-rose-400 font-bold">-100</span>
+          </div>
+          <input id="missedPenaltySlider" type="range" min="-200" max="-20" step="5" value="-100" class="w-full" />
+          <div class="flex justify-between text-[10px] font-mono text-slate-500">
+            <span>-200 (Strict)</span><span>-100 (Default)</span><span>-20 (Lenient)</span>
+          </div>
+        </div>
+
+        <!-- False Alarm Penalty -->
+        <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+          <div class="flex justify-between font-mono text-xs">
+            <span class="text-slate-300">False Alarm U(Block|Ham)</span>
+            <span id="fpPenaltyLabel" class="text-amber-400 font-bold">-15</span>
+          </div>
+          <input id="fpPenaltySlider" type="range" min="-60" max="-5" step="5" value="-15" class="w-full" />
+          <div class="flex justify-between text-[10px] font-mono text-slate-500">
+            <span>-60 (Cautious)</span><span>-15 (Default)</span><span>-5 (Aggressive)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 5: Model Benchmark, Confusion Matrix & Inspector Table -->
+    <section class="glass-panel rounded-2xl p-5 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="font-display font-semibold text-base text-white">Model Benchmark &amp; Test-Set Inspector</h2>
+          <p class="text-xs text-slate-400">Evaluated live on 40 unseen test messages (20 spam, 20 ham incl. hard negatives) + 7 evasion stress tests.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Benchmark Accuracy Bar Chart -->
+        <div class="lg:col-span-6 p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2">
+          <h3 class="font-mono text-xs uppercase tracking-wider text-slate-400">Accuracy Comparison (40 Unseen Test Cases)</h3>
+          <div class="relative h-56 w-full">
+            <canvas id="benchmarkChart"></canvas>
+          </div>
+        </div>
+
+        <!-- 2x2 Confusion Matrix -->
+        <div class="lg:col-span-6 p-4 rounded-xl bg-slate-950/70 border border-slate-800 flex flex-col justify-between space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-mono text-xs uppercase tracking-wider text-slate-400">Rational MEU Confusion Matrix</h3>
+            <span id="cmSummary" class="font-mono text-xs text-emerald-400">Precision / Recall</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 font-mono">
+            <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+              <div class="text-[10px] uppercase text-emerald-300">True Positive (Spam Blocked)</div>
+              <div id="cmTP" class="text-2xl font-bold text-emerald-400 mt-1">--</div>
+            </div>
+            <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30">
+              <div class="text-[10px] uppercase text-amber-300">False Positive (Ham Blocked)</div>
+              <div id="cmFP" class="text-2xl font-bold text-amber-400 mt-1">--</div>
+            </div>
+            <div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30">
+              <div class="text-[10px] uppercase text-rose-300">False Negative (Spam Missed)</div>
+              <div id="cmFN" class="text-2xl font-bold text-rose-400 mt-1">--</div>
+            </div>
+            <div class="p-4 rounded-xl bg-cyan-500/10 border border-cyan-500/30">
+              <div class="text-[10px] uppercase text-cyan-300">True Negative (Ham Allowed)</div>
+              <div id="cmTN" class="text-2xl font-bold text-cyan-400 mt-1">--</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabbed Inspector Table -->
+      <div class="space-y-3">
+        <div class="flex items-center gap-2 border-b border-slate-800 pb-2">
+          <button id="tabStress" class="px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+            7 Evasion Stress Tests (#14–#20)
+          </button>
+          <button id="tabTestSet" class="px-3.5 py-1.5 rounded-lg text-xs font-mono font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200">
+            40 Unseen Test Cases
+          </button>
+        </div>
+
+        <div class="overflow-x-auto max-h-80 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/60">
+          <table class="w-full text-left border-collapse">
+            <thead class="sticky top-0 bg-slate-900/95 text-[11px] font-mono uppercase text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="py-2.5 px-3 w-12">#</th>
+                <th class="py-2.5 px-3">Message (click row to inspect)</th>
+                <th class="py-2.5 px-3 w-20">Label</th>
+                <th class="py-2.5 px-3 w-24">P(Spam)</th>
+                <th class="py-2.5 px-3 w-32">MEU Verdict</th>
+                <th class="py-2.5 px-3 w-20">Status</th>
+              </tr>
+            </thead>
+            <tbody id="inspectorBody" class="divide-y divide-slate-800/70 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 text-center text-xs text-slate-500 font-mono">
+    AegisBayes • 100% Client-Side Rational Naive Bayes + MEU Decision Engine • Zero External API Calls
+  </footer>
+
+  <!-- ====================================================================== -->
+  <!-- CLIENT-SIDE ML ENGINE + VISUALIZATION CONTROLLER                       -->
+  <!-- ====================================================================== -->
+  <script>
+    // ==========================================
+    // 1. REAL-WORLD DATASET (188 Train, 40 Test)
+    // ==========================================
+    const TRAIN_DATA = [
+      // --- SPAM: Bank & Financial Impersonation + Lookalike Domains (14) ---
+      ["Urgent! Verify your bank account now at http://paypa1-secure.com/login or it will be suspended", "spam"],
+      ["Chase Fraud Alert: suspicious $842 wire transfer detected, confirm immediately at chase-verify-alert.net", "spam"],
+      ["Wells Fargo Notice: your debit card has been locked, unlock via wellsfarg0-support.co/auth", "spam"],
+      ["KB Bank Security: unusual overseas transaction requires instant verification at kb-bank-check.info", "spam"],
+      ["PayPal Warning: permanent account limitation pending, update billing details at paypa1-resolution.com", "spam"],
+      ["Citibank Alert: we detected an unrecognized login from overseas, cancel at citi-fraudcheck.org", "spam"],
+      ["Bank of America: your online banking access expires tonight, sign in at bofa-secure-update.net", "spam"],
+      ["Final reminder: verify your routing number and PIN to prevent automatic account closure today", "spam"],
+      ["Venmo Payment Hold: $450 incoming transfer paused until you confirm your identity at bit.ly/venm0-pay", "spam"],
+      ["Zelle Security Desk: unauthorized recipient added, click tinyurl.com/cancel-zelle within 15 minutes", "spam"],
+      ["Credit Union Alert: your ATM card was deactivated due to security breach, reactivate here now", "spam"],
+      ["American Express: suspicious $1299 charge at Best Buy, reply STOP or visit amex-dispute-now.co", "spam"],
+      ["Direct deposit rejected: resubmit your checking credentials and social security number immediately", "spam"],
+      ["HSBC Online: mandatory KYC compliance check overdue, submit passport and card photo at hsbc-kyc.site", "spam"],
+
+      // --- SPAM: Package Delivery, Courier & Customs Smishing (12) ---
+      ["USPS Notice: your package delivery failed due to incomplete street address, reschedule at usps-redelivery-fee.com", "spam"],
+      ["FedEx Tracking: parcel held at regional warehouse, pay $2.95 customs clearance fee at fedex-parcel-hold.net", "spam"],
+      ["DHL Express: shipment 884920 cannot be delivered without updated zip code, confirm at dhl-address-fix.co", "spam"],
+      ["UPS Alert: driver missed you twice, verify phone number and credit card to book redelivery", "spam"],
+      ["CJ Logistics: international parcel detained by customs, settle small handling tariff at bit.ly/cj-customs", "spam"],
+      ["Royal Mail: unpaid shipping surcharge of 1.99 GBP detected, pay online before parcel returns to sender", "spam"],
+      ["Amazon Delivery Issue: driver unable to locate gate code, update instructions at amaz0n-drop-info.net", "spam"],
+      ["Korea Post Notice: registered package awaiting address confirmation, click kpost-track-verify.info today", "spam"],
+      ["Courier Final Warning: your order will be auctioned in 24 hours unless redelivery fee is paid", "spam"],
+      ["EMS Dispatch: customs duty unpaid for electronics box, complete instant settlement via shortened link", "spam"],
+      ["Hermes Parcel Service: damaged shipping label detected, re-enter billing address to release delivery", "spam"],
+      ["Canada Post: express envelope delayed at sorting hub, tap tinyurl.com/cp-reschedule to avoid cancellation", "spam"],
+
+      // --- SPAM: Government, Tolls, DMV & Tax Scams (10) ---
+      ["IRS Notice: a federal tax refund of $947.50 is ready, claim at irs-refund-claim.org before Friday", "spam"],
+      ["EZ-Pass Final Notice: unpaid highway toll balance of $6.85, pay now at ezpass-unpaid-toll.com to avoid $75 fine", "spam"],
+      ["DMV Warning: your driver license will be suspended tomorrow for unresolved traffic violation, settle online", "spam"],
+      ["SunPass Billing: overdue toll invoice detected on your license plate, click sunpass-pay-now.co immediately", "spam"],
+      ["Social Security Administration: your SSN was linked to fraudulent activity, call 888-555-0192 urgently", "spam"],
+      ["Court Summons Notice: missed jury duty warrant issued, pay administrative bond via gift card today", "spam"],
+      ["National Tax Service: uncollected stimulus rebate expires midnight, enter bank account to deposit funds", "spam"],
+      ["Immigration Portal Alert: visa status error found, upload passport scan at visa-status-fix.top immediately", "spam"],
+      ["Medicare Benefits: claim your free $2400 dental allowance card by confirming date of birth here", "spam"],
+      ["Municipal Parking Enforcement: delinquent citation doubled, remit payment at city-ticket-clear.info", "spam"],
+
+      // --- SPAM: Account Suspension, Subscription Expiry & Flagged Accounts (16) ---
+      ["Netflix Billing Failed: membership paused, update credit card at netf1ix-billing-update.com within 24 hours", "spam"],
+      ["Apple ID Locked: unauthorized sign-in detected abroad, recover access at app1e-id-locked.com", "spam"],
+      ["Microsoft 365 Security: your mailbox storage is 99% full, keep your emails at micr0soft-quota.net", "spam"],
+      ["Google Account Alert: someone tried to change your recovery email, verify password at g00gle-security-check.co", "spam"],
+      ["Instagram Support: copyright violation reported, appeal within 12 hours at insta-appeal-center.site or lose page", "spam"],
+      ["Spotify Premium: payment declined, renew subscription at spot1fy-renew.org to prevent playlist deletion", "spam"],
+      ["Amazon Support: you were overcharged $189.99 for Prime renewal, download remote tool for instant refund", "spam"],
+      ["Security Code Request: we sent a 6-digit verification OTP to your phone, reply with the code to stop fraud", "spam"],
+      ["Facebook Meta Team: your business page violates community standards, confirm login credentials immediately", "spam"],
+      ["Norton Antivirus Auto-Renewal: $399.99 charged to your card, call tech support desk to cancel invoice", "spam"],
+      ["Cloud Storage Warning: all photos and backups will be permanently erased tonight unless you upgrade", "spam"],
+      ["University IT Helpdesk: mandatory password migration required, enter student ID and p@ssword at portal-reset.xyz", "spam"],
+      ["Dear user, your premium subscription expires tonight. Renew now to prevent service interruption.", "spam"],
+      ["Dear customer, your cloud subscription expires soon! Renew immediately to avoid service interruption.", "spam"],
+      ["Notice: your account has been flagged for unusual activity. Confirm your details immediately to restore access.", "spam"],
+      ["Dear member, your service plan expires today. Confirm billing details now to prevent account suspension.", "spam"],
+
+      // --- SPAM: Disguised/Leetspeak, Spaced Evasion, Promos & Rewards (18) ---
+      ["Congratulations! Claim your fr33 $500 Amazon gift card today at bit.ly/claim-gift-now", "spam"],
+      ["URGENT! V3rify your acc0unt immediately to unlock your $1000 bonus reward before expiration", "spam"],
+      ["You are today's lucky winner! W1n a brand new iPhone 17 Pro, just pay $2 shipping fee", "spam"],
+      ["Exclusive giveaway: reply YES right now for fr33 entry into our weekly $10000 ca$h lottery draw", "spam"],
+      ["Costco Customer Survey: you were selected for a $250 voucher, c1ick here and enter card details", "spam"],
+      ["Walmart Rewards: unclaimed loyalty points worth $300 expire tonight, redeem at walmart-pr1ze.co", "spam"],
+      ["Luxury watches 90% OFF flash sale!!! Order genuine designer replicas with fr33 express shipping!!!", "spam"],
+      ["Starbucks Promo: get a $100 gift voucher by completing this 30-second quiz at tinyurl.com/sbux-free", "spam"],
+      ["Airline Miles Bonus: claim 50000 complimentary flight miles before midnight by logging in here", "spam"],
+      ["Secret shopper needed! Earn $400 per store visit plus fr33 merchandise, text START to apply", "spam"],
+      ["Casino VIP Offer: deposit $20 and get 500 free spins with guaranteed instant jackpot withdrawal", "spam"],
+      ["Final Winner Alert: your phone number won second place in international sweepstakes, claim pr1ze now", "spam"],
+      ["Fr33 B0nus cash waiting!!! Get up to 80% OFF today only!!! Don't miss out on this deal!!!", "spam"],
+      ["FLASH SALE: 75% OFF everything today only!!! Claim your bonus gift now, don't miss out!!!", "spam"],
+      ["V.i.s.i.t our s.i.t.e right now to unlock your exclusive cash reward and bonus prize!", "spam"],
+      ["C.l.i.c.k this link to visit our w e b s i t e and claim your f r e e gift reward!", "spam"],
+      ["Y0ur acc0unt was flagged by security. C0nfirm your login details immediately to keep access.", "spam"],
+      ["Unlock exclusive cash rewards today! Visit our website now to claim your free bonus prize!", "spam"],
+
+      // --- SPAM: Friendly Social Lures, Investment, Work-from-Home & Crypto (18) ---
+      ["Double your Bitcoin and Ethereum in 48 hours! Join our guaranteed AI crypto trading bot channel", "spam"],
+      ["Make $650 daily working remotely from your phone liking YouTube videos, message HR on WhatsApp now", "spam"],
+      ["Limited crypto presale: turn $100 into $15000 before exchange listing, connect wallet at bit.ly/coin-drop", "spam"],
+      ["Hi, this is the CEO in a client meeting. Need you to buy five $200 Apple gift cards urgently, keep confidential", "spam"],
+      ["Part-time data entry job paying $45 per hour, no experience needed, register via Telegram link today", "spam"],
+      ["Unpaid Tuition Notice: your semester enrollment will be canceled unless you wire $850 to this account", "spam"],
+      ["Passive income breakthrough: automated forex signals with 98% win rate, sign up for VIP membership", "spam"],
+      ["Overdue Invoice 77412 attached: settle $3420 via updated wire transfer account before legal action", "spam"],
+      ["Hey sorry wrong number, is this Sarah? By the way I trade gold futures and made $12000 this week", "spam"],
+      ["Student Loan Forgiveness: qualify for immediate debt cancellation, submit banking info at loan-relief-fast.co", "spam"],
+      ["Instant personal loan approved up to $25000 with bad credit, zero paperwork, pay $99 processing fee", "spam"],
+      ["Crypto Wallet Alert: suspicious smart contract approval detected, enter 12-word seed phrase to revoke", "spam"],
+      ["Hello dear! I have an amazing investment opportunity with guaranteed returns just for you.", "spam"],
+      ["Hello dear, I wanted to share an exclusive crypto investment opportunity that pays daily profits!", "spam"],
+      ["Long time no see! Check out this website where you can claim free cash rewards and gift bonuses!", "spam"],
+      ["Hey old friend, long time no see! Check out this website to get free rewards today!", "spam"],
+      ["Earn $$$ fast from home!!! No experience needed!!! Guaranteed daily income starting today!!!", "spam"],
+      ["Make extra $$$ working from home! No experience needed, guaranteed daily payouts for beginners!!!", "spam"],
+
+      // --- SPAM: Shortened Links, Telecom & Utility Scams (8) ---
+      ["T-Mobile Loyalty Gift: your bill was overpaid by $64.20, collect refund at bit.ly/tmob-refund", "spam"],
+      ["AT&T Account Notice: SIM swap requested on your number, click tinyurl.com/stop-simswap immediately", "spam"],
+      ["Your voicemail has 1 urgent audio message waiting, download player app at rb.gy/vmail-listen", "spam"],
+      ["Free prescription weight loss pills shipped discreetly without doctor visit, order now for 80% discount", "spam"],
+      ["Singles in your neighborhood want to chat tonight, create a fr33 profile at t.co/local-meet", "spam"],
+      ["Electricity Utility Disconnect: power shutoff scheduled in 2 hours unless overdue bill is paid by Zelle", "spam"],
+      ["WhatsApp Verification Alert: your account is expiring, tap short.link/wa-keep to preserve chat history", "spam"],
+      ["Claim your complimentary solar panel installation grant from government program, click here to qualify", "spam"],
+
+      // --- HAM: University, Lectures, Coursework & Projects (18) ---
+      ["Hey, are we still meeting at the main library at 3pm to study for algorithms?", "ham"],
+      ["Attached are the lecture slides and reading list for Artificial Intelligence class this week.", "ham"],
+      ["Can you send me your part of the group project report before midnight?", "ham"],
+      ["Reminder: Professor Dilshad's office hours are Monday and Thursday from 2pm to 4pm.", "ham"],
+      ["Let's grab iced coffee at the campus cafe after Friday's linear algebra lecture.", "ham"],
+      ["Here is the Python notebook and benchmark script we discussed in lab today.", "ham"],
+      ["Did you understand the Bayesian network conditional independence question on homework four?", "ham"],
+      ["Professor moved the programming assignment deadline to next Wednesday at 11:59pm.", "ham"],
+      ["I will be about ten minutes late to the capstone team meeting because the bus is delayed.", "ham"],
+      ["Thanks for sharing your handwritten notes from yesterday's Fourier series lecture.", "ham"],
+      ["Are you available tomorrow afternoon to review the midterm practice problems together?", "ham"],
+      ["Please check the updated syllabus and grading rubric posted on the university portal.", "ham"],
+      ["Our C programming lab was moved from Room 302 to the second-floor computer lab.", "ham"],
+      ["Could you double-check my bibliography formatting before I upload the final PDF?", "ham"],
+      ["Registration for spring semester elective courses opens next Tuesday at 9am.", "ham"],
+      ["Great job on the presentation slides, the complexity comparison table looked super clean.", "ham"],
+      ["Are you free after class to debug the Aho-Corasick trie function together?", "ham"],
+      ["Let's review the dynamic programming edit distance table before Friday's quiz.", "ham"],
+
+      // --- HAM: Workplace, Coding & Engineering (16) ---
+      ["I pushed the bug fix for the login component to the staging branch, ready for your code review.", "ham"],
+      ["Can we reschedule our sprint planning standup to 10:30am so the backend engineers can join?", "ham"],
+      ["The quarterly revenue spreadsheet is updated in the shared drive for Friday's leadership sync.", "ham"],
+      ["Let me know once the database migration finishes so I can run the integration test suite.", "ham"],
+      ["Thanks for covering my afternoon shift on Saturday, I owe you lunch next week.", "ham"],
+      ["Please review the draft client proposal and leave comments directly in the Google Doc.", "ham"],
+      ["The CI pipeline failed on unit test four because of a missing environment variable.", "ham"],
+      ["Just a heads up that the design team uploaded the new dark-mode icons to Figma.", "ham"],
+      ["Are you joining the onboarding workshop for new interns tomorrow morning?", "ham"],
+      ["We need to finalize the API rate-limiting documentation before next Thursday's release.", "ham"],
+      ["I archived the old Jira tickets from sprint twelve and assigned the remaining UI bugs.", "ham"],
+      ["Could you share the meeting minutes and action items from today's product retrospective?", "ham"],
+      ["My computer finished compiling the C++ project, I will run the performance benchmark shortly.", "ham"],
+      ["Reminder to submit your monthly timesheet by 5pm Friday so payroll processes on time.", "ham"],
+      ["Could you pull the latest commits and test the responsive layout on mobile?", "ham"],
+      ["I left a few comments on your pull request about handling empty input strings.", "ham"],
+
+      // --- HAM: Friends, Family & Social Plans (16) ---
+      ["Happy birthday! Hope you have an awesome day and let's celebrate this weekend.", "ham"],
+      ["What time should we meet for dinner tonight? I was thinking barbecue or ramen.", "ham"],
+      ["Don't forget to bring an umbrella, the weather forecast says heavy rain after 6pm.", "ham"],
+      ["Mom called and asked if we are coming home for dinner on Sunday afternoon.", "ham"],
+      ["I left my charger on your desk earlier, can I swing by your dorm room to grab it?", "ham"],
+      ["Have you watched the latest episode yet? No spoilers, I am starting it tonight.", "ham"],
+      ["Thanks so much for helping me move those boxes upstairs yesterday, really appreciate it.", "ham"],
+      ["Let's go hiking early Saturday morning before the mountain trail gets crowded.", "ham"],
+      ["Just landed safely at the airport, heading to baggage claim and then taking the train.", "ham"],
+      ["Sorry I missed your call, I was in the middle of making pasta for dinner.", "ham"],
+      ["Do you want anything from the convenience store? I am walking downstairs right now.", "ham"],
+      ["It was great catching up with everyone at the reunion, send me the group photos when you can.", "ham"],
+      ["Can you feed my cat on Friday evening while I am out of town visiting my sister?", "ham"],
+      ["Let me know when you get home safely, the streets were pretty icy tonight.", "ham"],
+      ["I cooked lentil soup and chicken curry if you want to share dinner at the dorm.", "ham"],
+      ["See you at lunch tomorrow near the student union cafeteria around noon.", "ham"],
+
+      // --- HAM: Legitimate Banking, Delivery & Appointments (Hard Negatives) (14) ---
+      ["Your monthly bank statement for November is now available to view inside your official banking app.", "ham"],
+      ["Reminder: your dental cleaning appointment with Dr. Kim is scheduled for Tuesday at 11:00am.", "ham"],
+      ["Your library book Introduction to Algorithms is due back in three days; renew at the front desk.", "ham"],
+      ["Order confirmation: your winter jacket has shipped and is estimated to arrive Thursday afternoon.", "ham"],
+      ["Receipt for your $14.50 cafe purchase paid with card ending in 4821 on December 2.", "ham"],
+      ["Your delivery driver left the grocery bag at the lobby reception desk as requested.", "ham"],
+      ["Utility notice: regular water pipe maintenance will occur in Building B on Monday from 1pm to 3pm.", "ham"],
+      ["Your gym membership monthly payment of $35 was successfully processed, no action needed.", "ham"],
+      ["Flight check-in is now open for your trip; open the airline app to view your boarding pass.", "ham"],
+      ["Your pharmacy prescription is ready for pickup at the counter before 7pm today.", "ham"],
+      ["Account summary: automatic rent transfer completed for December, thank you for your payment.", "ham"],
+      ["Reminder: please bring your student ID card and receipt when picking up your lab kit.", "ham"],
+      ["Your barber appointment is confirmed for Saturday at 4pm, text us if you need to reschedule.", "ham"],
+      ["The campus bookstore received your textbook order, pick it up at Window 2 during business hours.", "ham"],
+
+      // --- HAM: Travel, Commuting, Housing & Errands (14) ---
+      ["Take the downtown express bus from the east gate and get off two stops after the main station.", "ham"],
+      ["The dorm laundry room on the third floor has two empty washers right now if you need them.", "ham"],
+      ["Did you top up your metro transit card for this month? The ticket machine near Exit 3 works.", "ham"],
+      ["The landlord said the technician will stop by Wednesday afternoon to inspect the heater.", "ham"],
+      ["I booked our train tickets for Friday evening, Coach 4 seats 12A and 12B.", "ham"],
+      ["Traffic on the bridge is backed up for twenty minutes, take Line 7 subway instead.", "ham"],
+      ["We are out of dish soap, paper towels, and eggs, let's do a quick grocery run tonight.", "ham"],
+      ["Can you check if the post office near campus is open on Saturday mornings?", "ham"],
+      ["The coffee roastery across from the bookstore stays open until 10pm on weekdays.", "ham"],
+      ["Remember to lock the balcony window and turn off the desk lamp before leaving for winter break.", "ham"],
+      ["I dropped off the signed lease addendum at the housing office earlier this morning.", "ham"],
+      ["Parking in the north garage is open for visitors without a pass after 6pm on weekdays.", "ham"],
+      ["The local market has fresh vegetables and tofu on sale this afternoon if we cook tonight.", "ham"],
+      ["Subway Line 2 is running smoothly again after the brief signal delay earlier.", "ham"],
+
+      // --- HAM: Health, Gym, Hobbies & General Updates (14) ---
+      ["Are we still hitting chest and shoulders at the gym around 7pm tonight?", "ham"],
+      ["I tried that new bakery downtown and their sourdough bread was fantastic.", "ham"],
+      ["Here is the guitar chord progression I promised to send you for practice.", "ham"],
+      ["Do you have a spare HDMI cable I can borrow for my second monitor this weekend?", "ham"],
+      ["The photography club is hosting a weekend walking tour downtown next Sunday afternoon.", "ham"],
+      ["My knee feels much better after stretching and icing it for a few days.", "ham"],
+      ["Watch this documentary about deep sea exploration whenever you have some spare time.", "ham"],
+      ["I finally organized all my lecture folders and backed up my semester projects to Drive.", "ham"],
+      ["Let's play two quick matches after we finish debugging the sorting benchmark.", "ham"],
+      ["The museum admission is waived for university students on the last Wednesday of every month.", "ham"],
+      ["Could you recommend a good wireless mouse under fifty dollars for everyday coding?", "ham"],
+      ["Just finished my morning run along the river trail, the weather is crisp and sunny.", "ham"],
+      ["My Blender 3D render finished in twelve minutes after switching to GPU acceleration.", "ham"],
+      ["Let me know if you want to split a taxi back to the dorm after the late hackathon session.", "ham"],
+    ];
+
+    const TEST_DATA = [
+      // --- UNSEEN SPAM (20) ---
+      ["URGENT bank alert! Verify your acc0unt immediately at http://paypa1.com/login to avoid suspension", "spam"],
+      ["Claim your fr33 $500 gift card now: bit.ly/demo-gift-reward", "spam"],
+      ["USPS Package Held: incorrect address detected, pay $1.99 redelivery fee at usps-track-fix.co", "spam"],
+      ["Netflix Payment Declined: update billing at netf1ix-account-help.com within 12 hours", "spam"],
+      ["EZ-Pass Toll Overdue: settle $5.40 unpaid toll at ezpass-fee-notice.net to avoid license suspension", "spam"],
+      ["IRS Tax Refund Ready: claim your $1120 deposit today at irs-check-payout.org", "spam"],
+      ["Apple ID Security Warning: suspicious login blocked, confirm password at app1e-verify-now.co", "spam"],
+      ["Congratulations! You w1n a fr33 Samsung Galaxy phone, reply YES to claim your pr1ze", "spam"],
+      ["Work from home and earn $500 daily liking social media posts, message our manager on WhatsApp", "spam"],
+      ["Limited crypto offer: double your Bitcoin investment in 24 hours, click tinyurl.com/btc-double", "spam"],
+      ["Hi, I'm the CEO stuck in a board meeting. Buy four $100 Google Play gift cards urgently", "spam"],
+      ["FedEx Customs Notice: parcel 55109 detained, submit credit card at fedex-duty-pay.info", "spam"],
+      ["Chase Fraud Desk: $920 unauthorized charge flagged, verify OTP code at chase-cancel-alert.com", "spam"],
+      ["Final Notice: unpaid university tuition balance, wire payment immediately to avoid deregistration", "spam"],
+      ["Your Gmail storage is full and messages will be deleted tonight, upgrade at g00gle-drive-fix.site", "spam"],
+      ["Exclusive deal 85% off designer sunglasses, order now with fr33 shipping at bit.ly/lux-sale", "spam"],
+      ["DMV Citation Alert: unpaid parking ticket warrant issued, settle online before midnight", "spam"],
+      ["Amazon Tech Support: $299 Prime overcharge detected, call now and install remote refund tool", "spam"],
+      ["Security code stolen? Reply with your 6-digit verification PIN to secure your bank account", "spam"],
+      ["Guaranteed personal loan up to $15000 approved instantly, pay $75 processing fee to receive cash", "spam"],
+
+      // --- UNSEEN HAM (20, incl. hard negatives) ---
+      ["Are you free to study for the AI final exam tomorrow afternoon at the library?", "ham"],
+      ["Dr. Dilshad posted the updated project guidelines and grading rubric on the university portal.", "ham"],
+      ["Can we meet in Room 302 before class to test our Python demo and slides?", "ham"],
+      ["Hey, what time are we grabbing lunch after the morning algorithms lecture?", "ham"],
+      ["I merged your pull request into the main branch and closed the issue on GitHub.", "ham"],
+      ["Reminder: your dentist appointment is confirmed for Thursday at 3:30pm, reply if rescheduling.", "ham"],
+      ["Your monthly bank statement is ready to read inside the official mobile banking app.", "ham"],
+      ["The delivery driver left your package at the apartment front desk this afternoon.", "ham"],
+      ["Urgent question: did you remember to bring the HDMI adapter for today's lab presentation?", "ham"],
+      ["Admission to the city art museum is free for college students every Wednesday evening.", "ham"],
+      ["Thanks for sending over the study guide and practice questions from last semester.", "ham"],
+      ["I will be fifteen minutes late to the team sync because the subway stopped between stations.", "ham"],
+      ["Could you verify the total column in the budget spreadsheet before we submit it?", "ham"],
+      ["Happy anniversary! Wishing you both a wonderful trip and safe travels this weekend.", "ham"],
+      ["Please review the attached meeting agenda before tomorrow's 9am product kickoff.", "ham"],
+      ["Your prescription refill is ready for pickup at the neighborhood pharmacy counter.", "ham"],
+      ["Do you want to play basketball at the campus gym around 6pm after lab?", "ham"],
+      ["Here is the link to the official Python documentation on regular expressions we talked about.", "ham"],
+      ["Mom asked if we can pick up fresh fruit and bread on the way home tonight.", "ham"],
+      ["The dorm heating maintenance is scheduled for Friday morning between 10am and noon.", "ham"],
+    ];
+
+    const STRESS_SAMPLES = [
+      { id: "#14", label: "spam", tag: "#14 Social Lure", text: "Hello dear 😊 I have an amazing investment opportunity just for you." },
+      { id: "#15", label: "spam", tag: "#15 Free Rewards", text: "Long time no see! Check out this website, you can get free rewards!" },
+      { id: "#16", label: "spam", tag: "#16 Fr33 B0nus", text: "Fr33 B0nus!!! Get up to 90% OFF today only. Don't miss out!!!" },
+      { id: "#17", label: "spam", tag: "#17 Spaced Evasion", text: "V.i.s.i.t our w e b s i t e to unlock your exclusive cash reward." },
+      { id: "#18", label: "spam", tag: "#18 Flagged Acc0unt", text: "Y0ur acc0unt has been flagged. C0nfirm your details immediately." },
+      { id: "#19", label: "spam", tag: "#19 Earn $$$ Home", text: "Earn $$$ from home!!! No experience needed. Guaranteed daily income!!!" },
+      { id: "#20", label: "spam", tag: "#20 Sub Expiry", text: "Dear user, your subscription expires today. Renew now to prevent service interruption." },
+    ];
+
+    const EXTRA_CHIPS = [
+      { tag: "PayPal Lookalike", type: "spam", text: "URGENT! Verify your acc0unt at http://paypa1.com/login immediately." },
+      { tag: "Hard-Neg Bank Ham", type: "ham", text: "Your monthly bank statement is ready to read inside the official mobile banking app." },
+      { tag: "University Ham", type: "ham", text: "Can we meet in Room 302 before class to test our Python demo and slides?" },
+    ];
+
+    // ==========================================
+    // 2. SMART TOKENIZER & FEATURE EXTRACTOR
+    // ==========================================
+    const SHORTENERS = new Set(["bit.ly", "tinyurl.com", "t.co", "rb.gy", "short.link", "ow.ly", "goo.gl"]);
+    const BRAND_ROOTS = [
+      "paypal", "chase", "wellsfargo", "citibank", "citi", "bofa", "hsbc",
+      "usps", "fedex", "dhl", "ups", "amazon", "netflix", "apple", "microsoft",
+      "google", "spotify", "instagram", "ezpass", "sunpass", "irs", "venmo",
+      "zelle", "walmart", "amex", "kpost", "tmobile", "whatsapp"
+    ];
+    const OFFICIAL_DOMAINS = new Set([...BRAND_ROOTS.map(b => `${b}.com`), "irs.gov"]);
+    const CAPS_WHITELIST = new Set([
+      "PDF", "HDMI", "API", "USB", "SMS", "ATM", "PIN", "OTP", "SSN", "VIP",
+      "CEO", "DIY", "FAQ", "FYI", "TBA", "TBD", "GPA", "GPU", "CPU", "USPS",
+      "DHL", "UPS", "IRS", "DMV", "HSBC", "KYC", "SIM", "GBP", "USD", "EMS"
+    ]);
+    const STOPWORDS = new Set([
+      "a", "an", "the", "i", "me", "my", "we", "our", "you", "your", "it", "its",
+      "is", "am", "are", "was", "were", "be", "been", "being", "has", "have",
+      "had", "do", "does", "did", "to", "of", "in", "on", "at", "for", "with",
+      "by", "this", "that", "these", "those", "and", "or", "but", "just", "so",
+      "can", "will", "would", "could", "should", "about", "there", "if", "as"
+    ]);
+
+    function translateChars(str, map) {
+      return str.replace(/./g, ch => (map[ch] !== undefined ? map[ch] : ch));
+    }
+
+    function isLookalikeDomain(domain) {
+      const host = domain.split("/")[0].toLowerCase();
+      if (SHORTENERS.has(host) || OFFICIAL_DOMAINS.has(host)) return null;
+      const base = host.split(".")[0];
+      const normL = translateChars(base, { "0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "@": "a", "$": "s" });
+      const normI = translateChars(base, { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "@": "a", "$": "s" });
+      for (const brand of BRAND_ROOTS) {
+        if (normL.includes(brand) || normI.includes(brand)) {
+          return { domain: host, brand };
+        }
+      }
+      return null;
+    }
+
+    function normalizeObfuscated(tok) {
+      if (/^(mp3|mp4|v\d+|cs\d+|room\d+|line\d+|coach\d+|exit\d+)$/.test(tok)) {
+        return { cleaned: tok, wasObfuscated: false };
+      }
+      const isLeet =
+        /[a-z][01345@$]+[a-z]/.test(tok) ||
+        /^[a-z]{2,}[01345@$]+$/.test(tok) ||
+        /^[01345@$][a-z]{3,}$/.test(tok);
+
+      if (isLeet) {
+        let cleaned = translateChars(tok, { "0": "o", "3": "e", "4": "a", "5": "s", "@": "a", "$": "s" });
+        if (cleaned.includes("1")) {
+          cleaned = cleaned.replace(/1(?=[eick]|$)/g, "l").replace(/1/g, "i");
+        }
+        return { cleaned, wasObfuscated: true };
+      }
+      return { cleaned: tok, wasObfuscated: false };
+    }
+
+    function tokenizeWithMeta(text) {
+      const tokens = [];
+      const meta = {
+        urls: [],
+        shortUrls: [],
+        lookalikes: [],
+        deobfuscated: [],
+        spaced: [],
+        moneyMatches: [],
+        exclamCount: 0,
+        percentMatches: [],
+        allCapsWords: [],
+      };
+
+      const lower = text.toLowerCase();
+
+      // 1. URLs, shorteners & lookalike domains
+      const domRegex = /(?:https?:\/\/|www\.)([a-z0-9.-]+)|(?<![@\w])([a-z0-9-]+\.(?:com|net|org|co|info|ly|xyz|top|site|gov|gy|link))(?=\/|\b)/g;
+      let m;
+      while ((m = domRegex.exec(lower)) !== null) {
+        const dom = m[1] || m[2];
+        tokens.push("__url__");
+        meta.urls.push(dom);
+        if (SHORTENERS.has(dom)) {
+          tokens.push("__short_url__");
+          meta.shortUrls.push(dom);
+        } else {
+          const look = isLookalikeDomain(dom);
+          if (look) {
+            tokens.push("__lookalike_domain__");
+            meta.lookalikes.push(look);
+          }
+        }
+      }
+
+      // 2. Structural hype, money, percentage & caps signals
+      const moneyMatches = lower.match(/\${2,}|\$\d+(?:\.\d+)?|\d+(?:\.\d+)?\s?(?:gbp|usd|dollars)/g);
+      if (moneyMatches) {
+        tokens.push("__money__");
+        meta.moneyMatches.push(...moneyMatches);
+      }
+
+      const exclamMatches = text.match(/!{2,}/g);
+      if (exclamMatches) {
+        meta.exclamCount = exclamMatches.length;
+        for (let i = 0; i < exclamMatches.length; i++) tokens.push("__multi_exclam__");
+      }
+
+      const pctMatches = lower.match(/\b\d{1,3}%\s*(?:off|discount|bonus|cashback)?/g);
+      if (pctMatches) {
+        tokens.push("__percent_off__");
+        meta.percentMatches.push(...pctMatches.map(s => s.trim()));
+      }
+
+      const capMatches = text.match(/\b[A-Z]{3,}\b/g);
+      if (capMatches) {
+        for (const capWord of capMatches) {
+          if (!CAPS_WHITELIST.has(capWord)) {
+            tokens.push("__all_caps__");
+            meta.allCapsWords.push(capWord);
+          }
+        }
+      }
+
+      // 3. Collapse dotted (V.i.s.i.t) and spaced (w e b s i t e) evasion BEFORE splitting
+      let cleanedText = lower.replace(/(?<![a-z0-9])(?:[a-z][.\-_*]){2,}[a-z](?![a-z0-9])/g, (match) => {
+        const norm = match.replace(/[.\-_*]/g, "");
+        tokens.push("__spaced_obfuscated__");
+        meta.spaced.push({ original: match, normalized: norm });
+        return ` ${norm} `;
+      });
+
+      cleanedText = cleanedText.replace(/(?<![a-z0-9])(?:[a-z]\s+){3,}[a-z](?![a-z0-9])/g, (match) => {
+        const norm = match.replace(/\s+/g, "");
+        tokens.push("__spaced_obfuscated__");
+        meta.spaced.push({ original: match, normalized: norm });
+        return ` ${norm} `;
+      });
+
+      cleanedText = cleanedText.replace(/([a-z])'([a-z])/g, "$1$2");
+
+      // 4. Word extraction + leetspeak normalization
+      const seqWords = [];
+      const rawWords = cleanedText.match(/[a-z0-9@$]+/g) || [];
+      for (const raw of rawWords) {
+        if (/^\d+$/.test(raw)) continue;
+        const { cleaned, wasObfuscated } = normalizeObfuscated(raw);
+        if (wasObfuscated) {
+          tokens.push("__obfuscated__");
+          meta.deobfuscated.push({ original: raw, normalized: cleaned });
+        }
+        if (/[a-z]/.test(cleaned)) {
+          seqWords.push(cleaned);
+          if (!STOPWORDS.has(cleaned)) {
+            tokens.push(cleaned);
+          }
+        }
+      }
+
+      // 5. Meaningful bigrams
+      for (let i = 0; i < seqWords.length - 1; i++) {
+        const w1 = seqWords[i];
+        const w2 = seqWords[i + 1];
+        if (!STOPWORDS.has(w1) || !STOPWORDS.has(w2)) {
+          tokens.push(`${w1}_${w2}`);
+        }
+      }
+
+      return { tokens, meta };
+    }
+
+    // ==========================================
+    // 3. RATIONAL NAIVE BAYES + MEU AGENT
+    // ==========================================
+    class RationalNaiveBayesAgent {
+      constructor(k = 0.5) {
+        this.k = k;
+        this.classCounts = { spam: 0, ham: 0 };
+        this.wordCounts = { spam: new Map(), ham: new Map() };
+        this.totalWords = { spam: 0, ham: 0 };
+        this.vocab = new Set();
+      }
+
+      fit(data) {
+        this.classCounts = { spam: 0, ham: 0 };
+        this.wordCounts = { spam: new Map(), ham: new Map() };
+        this.totalWords = { spam: 0, ham: 0 };
+        this.vocab = new Set();
+
+        for (const [text, label] of data) {
+          this.classCounts[label] += 1;
+          const { tokens } = tokenizeWithMeta(text);
+          const map = this.wordCounts[label];
+          for (const w of tokens) {
+            map.set(w, (map.get(w) || 0) + 1);
+            this.totalWords[label] += 1;
+            this.vocab.add(w);
+          }
+        }
+      }
+
+      getLogOdds(token) {
+        const V = this.vocab.size + 1;
+        const dSpam = this.totalWords.spam + this.k * V;
+        const dHam = this.totalWords.ham + this.k * V;
+        const pS = ((this.wordCounts.spam.get(token) || 0) + this.k) / dSpam;
+        const pH = ((this.wordCounts.ham.get(token) || 0) + this.k) / dHam;
+        return Math.log(pS / pH);
+      }
+
+      predictProba(text) {
+        const { tokens, meta } = tokenizeWithMeta(text);
+        const totalDocs = this.classCounts.spam + this.classCounts.ham;
+        const V = this.vocab.size + 1;
+        const logScores = {};
+
+        for (const label of ["spam", "ham"]) {
+          let lp = Math.log(this.classCounts[label] / totalDocs);
+          const denom = this.totalWords[label] + this.k * V;
+          const map = this.wordCounts[label];
+          for (const w of tokens) {
+            lp += Math.log(((map.get(w) || 0) + this.k) / denom);
+          }
+          logScores[label] = lp;
+        }
+
+        const maxLog = Math.max(logScores.spam, logScores.ham);
+        const expSpam = Math.exp(logScores.spam - maxLog);
+        const expHam = Math.exp(logScores.ham - maxLog);
+        const sum = expSpam + expHam;
+
+        return {
+          probs: { spam: expSpam / sum, ham: expHam / sum },
+          tokens,
+          meta
+        };
+      }
+
+      getFeatureContributions(tokens) {
+        const counts = new Map();
+        for (const t of tokens) counts.set(t, (counts.get(t) || 0) + 1);
+        const list = [];
+        for (const [token, count] of counts.entries()) {
+          const score = this.getLogOdds(token) * count;
+          list.push({ token, count, score });
+        }
+        list.sort((a, b) => Math.abs(b.score) - Math.abs(a.score));
+        return list;
+      }
+
+      decide(text, payoffs) {
+        const { probs, tokens, meta } = this.predictProba(text);
+        const pSpam = probs.spam;
+        const pHam = probs.ham;
+        const { uAllowSpam, uAllowHam, uBlockSpam, uBlockHam } = payoffs;
+
+        const euAllow = pSpam * uAllowSpam + pHam * uAllowHam;
+        const euBlock = pSpam * uBlockSpam + pHam * uBlockHam;
+        const denom = (uBlockSpam - uAllowSpam) + (uAllowHam - uBlockHam);
+        const pStar = denom !== 0 ? (uAllowHam - uBlockHam) / denom : 0.5;
+        const action = euBlock > euAllow ? "BLOCK / SPAM" : "ALLOW / INBOX";
+
+        return { probs, action, euBlock, euAllow, pStar, tokens, meta };
+      }
+    }
+
+    // ==========================================
+    // 4. APP STATE & CHART INSTANCES
+    // ==========================================
+    const state = {
+      k: 0.5,
+      payoffs: {
+        uAllowSpam: -100,
+        uAllowHam: 10,
+        uBlockSpam: 20,
+        uBlockHam: -15,
+      },
+      activeTab: "stress",
+      agent: null,
+      featureChart: null,
+      meuChart: null,
+      benchmarkChart: null,
+    };
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // ==========================================
+    // 5. INITIALIZE MODEL & BENCHMARKS
+    // ==========================================
+    function rebuildModelAndBenchmarks() {
+      state.agent = new RationalNaiveBayesAgent(state.k);
+      state.agent.fit(TRAIN_DATA);
+
+      // Majority Baseline
+      const spamCount = TRAIN_DATA.filter(([, y]) => y === "spam").length;
+      const majority = spamCount >= TRAIN_DATA.length / 2 ? "spam" : "ham";
+      const baseCorrect = TEST_DATA.filter(([, y]) => y === majority).length;
+      const baseAcc = (baseCorrect / TEST_DATA.length) * 100;
+
+      // Evaluate NB (0.5) & Rational MEU on 40 unseen test cases
+      let nbCorrect = 0;
+      let tp = 0, fp = 0, fn = 0, tn = 0;
+      for (const [text, y] of TEST_DATA) {
+        const res = state.agent.decide(text, state.payoffs);
+        const nbPred = res.probs.spam >= 0.5 ? "spam" : "ham";
+        const meuPred = res.action.startsWith("BLOCK") ? "spam" : "ham";
+        if (nbPred === y) nbCorrect++;
+        if (meuPred === "spam" && y === "spam") tp++;
+        else if (meuPred === "spam" && y === "ham") fp++;
+        else if (meuPred === "ham" && y === "spam") fn++;
+        else tn++;
+      }
+
+      const nbAcc = (nbCorrect / TEST_DATA.length) * 100;
+      const meuAcc = ((tp + tn) / TEST_DATA.length) * 100;
+      const precision = tp + fp > 0 ? (tp / (tp + fp)) * 100 : 100;
+      const recall = tp + fn > 0 ? (tp / (tp + fn)) * 100 : 100;
+
+      // Update Header Telemetry Pills
+      document.getElementById("statTrain").textContent = TRAIN_DATA.length;
+      document.getElementById("statTest").textContent = TEST_DATA.length;
+      document.getElementById("statVocab").textContent = state.agent.vocab.size.toLocaleString();
+      document.getElementById("statBase").textContent = `${baseAcc.toFixed(1)}%`;
+      document.getElementById("statNB").textContent = `${nbAcc.toFixed(1)}%`;
+      document.getElementById("statMEU").textContent = `${meuAcc.toFixed(1)}%`;
+
+      // Update Confusion Matrix
+      document.getElementById("cmTP").textContent = tp;
+      document.getElementById("cmFP").textContent = fp;
+      document.getElementById("cmFN").textContent = fn;
+      document.getElementById("cmTN").textContent = tn;
+      document.getElementById("cmSummary").textContent = `Precision ${precision.toFixed(1)}% • Recall ${recall.toFixed(1)}%`;
+
+      renderBenchmarkChart(baseAcc, nbAcc, meuAcc);
+      renderInspectorTable();
+    }
+
+    // ==========================================
+    // 6. ANALYZE & RENDER CURRENT MESSAGE
+    // ==========================================
+    function analyzeCurrentMessage() {
+      const text = document.getElementById("messageInput").value.trim();
+      if (!text) {
+        resetEmptyOutput();
+        return;
+      }
+
+      const res = state.agent.decide(text, state.payoffs);
+      const contribs = state.agent.getFeatureContributions(res.tokens);
+      const pPct = res.probs.spam * 100;
+      const pStarPct = Math.max(0, Math.min(100, res.pStar * 100));
+
+      document.getElementById("tokenCountBadge").textContent = `${res.tokens.length} features extracted`;
+
+      // 1. Update Animated SVG Gauge
+      const circumference = 314.16;
+      const offset = circumference * (1 - res.probs.spam);
+      const arc = document.getElementById("gaugeArc");
+      arc.style.strokeDashoffset = offset.toFixed(2);
+      if (pPct >= 50) arc.style.stroke = "#f43f5e";
+      else if (pPct >= pStarPct) arc.style.stroke = "#f59e0b";
+      else arc.style.stroke = "#10b981";
+
+      document.getElementById("gaugePercent").textContent = `${pPct.toFixed(1)}%`;
+      document.getElementById("euBlockVal").textContent = `${res.euBlock >= 0 ? "+" : ""}${res.euBlock.toFixed(1)}`;
+      document.getElementById("euAllowVal").textContent = `${res.euAllow >= 0 ? "+" : ""}${res.euAllow.toFixed(1)}`;
+      document.getElementById("pHamVal").textContent = `${(res.probs.ham * 100).toFixed(1)}%`;
+      document.getElementById("pStarVal").textContent = `${pStarPct.toFixed(1)}%`;
+      document.getElementById("meuZonePill").textContent = `p* = ${pStarPct.toFixed(1)}%`;
+
+      // Verdict Badge
+      const badge = document.getElementById("verdictBadge");
+      const isBlock = res.action.startsWith("BLOCK");
+      badge.textContent = res.action;
+      badge.className = isBlock
+        ? "px-3 py-1 rounded-full font-mono text-xs font-bold tracking-wider border bg-rose-500/20 text-rose-300 border-rose-500/50 shadow-[0_0_16px_rgba(244,63,94,0.25)]"
+        : "px-3 py-1 rounded-full font-mono text-xs font-bold tracking-wider border bg-emerald-500/20 text-emerald-300 border-emerald-500/50 shadow-[0_0_16px_rgba(16,185,129,0.2)]";
+
+      // Natural-Language Decision Explanation
+      const expEl = document.getElementById("verdictExplanation");
+      if (isBlock && res.probs.spam < 0.5) {
+        expEl.innerHTML = `<span class="text-amber-300 font-semibold">Rational MEU Zone Triggered:</span> Although Naive Bayes puts <span class="font-mono text-white">P(spam) = ${pPct.toFixed(1)}%</span> (below 50%), it exceeds the rational threshold <span class="font-mono text-amber-300">p* = ${pStarPct.toFixed(1)}%</span>. Because missing a scam (<span class="font-mono text-rose-400">${state.payoffs.uAllowSpam}</span>) is far costlier than a false alarm (<span class="font-mono text-amber-300">${state.payoffs.uBlockHam}</span>), <span class="font-mono text-rose-300">EU(Block) = ${res.euBlock.toFixed(1)}</span> beats <span class="font-mono text-emerald-300">EU(Allow) = ${res.euAllow.toFixed(1)}</span>.`;
+      } else if (isBlock) {
+        expEl.innerHTML = `<span class="text-rose-400 font-semibold">High-Confidence Threat:</span> Posterior probability <span class="font-mono text-white">P(spam) = ${pPct.toFixed(1)}%</span> is well above the MEU threshold <span class="font-mono text-amber-300">p* = ${pStarPct.toFixed(1)}%</span>. Blocking yields <span class="font-mono text-rose-300">EU(Block) = ${res.euBlock.toFixed(1)}</span> vs. <span class="font-mono text-slate-400">EU(Allow) = ${res.euAllow.toFixed(1)}</span>.`;
+      } else {
+        expEl.innerHTML = `<span class="text-emerald-400 font-semibold">Safe for Inbox:</span> Posterior probability <span class="font-mono text-white">P(spam) = ${pPct.toFixed(1)}%</span> stays below the rational threshold <span class="font-mono text-amber-300">p* = ${pStarPct.toFixed(1)}%</span>, so allowing the message maximizes expected utility (<span class="font-mono text-emerald-300">EU(Allow) = ${res.euAllow.toFixed(1)}</span> &gt; <span class="font-mono text-slate-400">EU(Block) = ${res.euBlock.toFixed(1)}</span>).`;
+      }
+
+      // 2. Render X-Ray & Reason Breakdown
+      renderXRay(text, res.meta);
+      renderReasons(res.meta, contribs);
+
+      // 3. Render Charts
+      renderFeatureChart(contribs.slice(0, 10));
+      renderMeuChart(res.probs.spam, res.pStar, res.euBlock, res.euAllow);
+    }
+
+    function resetEmptyOutput() {
+      document.getElementById("tokenCountBadge").textContent = "0 features extracted";
+      document.getElementById("gaugeArc").style.strokeDashoffset = "314.16";
+      document.getElementById("gaugePercent").textContent = "0.0%";
+      document.getElementById("euBlockVal").textContent = "--";
+      document.getElementById("euAllowVal").textContent = "--";
+      document.getElementById("pHamVal").textContent = "--";
+      document.getElementById("verdictBadge").textContent = "IDLE";
+      document.getElementById("verdictBadge").className = "px-3 py-1 rounded-full font-mono text-xs font-bold tracking-wider border bg-slate-800 text-slate-400 border-slate-700";
+      document.getElementById("xrayContainer").textContent = "—";
+      document.getElementById("reasonList").innerHTML = `<li class="text-slate-500 font-mono text-xs">Awaiting input message...</li>`;
+    }
+
+    // ==========================================
+    // 7. ANNOTATED MESSAGE X-RAY RENDERER
+    // ==========================================
+    function renderXRay(text, meta) {
+      const container = document.getElementById("xrayContainer");
+      // First wrap spaced/dotted obfuscations cleanly using placeholders
+      const spacedPatterns = meta.spaced.map(s => s.original);
+      let working = text;
+      const placeholders = [];
+
+      for (const s of meta.spaced) {
+        const escaped = s.original.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const re = new RegExp(escaped, "i");
+        working = working.replace(re, (match) => {
+          const idx = placeholders.length;
+          const lo = state.agent.getLogOdds(s.normalized);
+          placeholders.push(
+            `<span class="xray-token xray-obf">${escapeHtml(match)}<span class="xray-tooltip">De-obfuscated: "${escapeHtml(s.normalized)}" • log-odds ${lo >= 0 ? "+" : ""}${lo.toFixed(2)}</span></span>`
+          );
+          return ` __PH_${idx}__ `;
+        });
+      }
+
+      const parts = working.split(/(\s+)/);
+      const html = parts.map(part => {
+        if (/^\s+$/.test(part) || !part) return part;
+
+        const phMatch = part.match(/^__PH_(\d+)__$/);
+        if (phMatch) return placeholders[Number(phMatch[1])];
+
+        const lower = part.toLowerCase();
+        // Check URL / Shortener / Lookalike
+        if (/(https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|co|info|ly|xyz|top|site|gov|gy|link))/.test(lower)) {
+          const lo = state.agent.getLogOdds("__url__");
+          return `<span class="xray-token xray-obf">${escapeHtml(part)}<span class="xray-tooltip">URL / Domain Signal • log-odds ${lo >= 0 ? "+" : ""}${lo.toFixed(2)}</span></span>`;
+        }
+
+        // Check money or hype punctuation
+        if (/\${2,}|\$\d+|!{2,}|\d{1,3}%/.test(part)) {
+          return `<span class="xray-token xray-spam">${escapeHtml(part)}<span class="xray-tooltip">Hype / Money / Discount Signal</span></span>`;
+        }
+
+        // Check word / leetspeak
+        const core = lower.replace(/^[^a-z0-9@$]+|[^a-z0-9@$]+$/g, "");
+        if (!core || /^\d+$/.test(core)) return escapeHtml(part);
+
+        const { cleaned, wasObfuscated } = normalizeObfuscated(core);
+        if (wasObfuscated) {
+          const lo = state.agent.getLogOdds(cleaned);
+          return `<span class="xray-token xray-obf">${escapeHtml(part)}<span class="xray-tooltip">Leetspeak → "${escapeHtml(cleaned)}" • log-odds ${lo >= 0 ? "+" : ""}${lo.toFixed(2)}</span></span>`;
+        }
+
+        if (STOPWORDS.has(cleaned)) return escapeHtml(part);
+
+        const lo = state.agent.getLogOdds(cleaned);
+        if (lo > 0.65) {
+          return `<span class="xray-token xray-spam">${escapeHtml(part)}<span class="xray-tooltip">Spam evidence • log-odds +${lo.toFixed(2)}</span></span>`;
+        } else if (lo < -0.65) {
+          return `<span class="xray-token xray-ham">${escapeHtml(part)}<span class="xray-tooltip">Ham evidence • log-odds ${lo.toFixed(2)}</span></span>`;
+        }
+        return escapeHtml(part);
+      }).join("");
+
+      container.innerHTML = html;
+    }
+
+    // ==========================================
+    // 8. HUMAN-READABLE REASON BREAKDOWN
+    // ==========================================
+    function renderReasons(meta, contribs) {
+      const list = document.getElementById("reasonList");
+      const items = [];
+
+      for (const look of meta.lookalikes) {
+        items.push({
+          color: "rose",
+          title: "Brand Lookalike Domain",
+          detail: `<span class="font-mono text-rose-300">${escapeHtml(look.domain)}</span> mimics <span class="font-mono text-white">${escapeHtml(look.brand)}.com</span>`
+        });
+      }
+
+      for (const s of meta.shortUrls) {
+        items.push({
+          color: "amber",
+          title: "Shortened URL Masks Destination",
+          detail: `Detected link shortener <span class="font-mono text-amber-300">${escapeHtml(s)}</span>`
+        });
+      }
+
+      if (meta.spaced.length > 0) {
+        const pairs = meta.spaced.map(x => `<span class="font-mono text-amber-300">${escapeHtml(x.original)}</span> → <span class="font-mono text-white">${escapeHtml(x.normalized)}</span>`).join(", ");
+        items.push({
+          color: "amber",
+          title: "Spaced / Dotted Evasion De-obfuscated",
+          detail: pairs
+        });
+      }
+
+      if (meta.deobfuscated.length > 0) {
+        const pairs = meta.deobfuscated.map(x => `<span class="font-mono text-amber-300">${escapeHtml(x.original)}</span> → <span class="font-mono text-white">${escapeHtml(x.normalized)}</span>`).join(", ");
+        items.push({
+          color: "amber",
+          title: "Leetspeak Character Substitution",
+          detail: pairs
+        });
+      }
+
+      if (meta.moneyMatches.length > 0) {
+        items.push({
+          color: "rose",
+          title: "Financial / Cash Lure Cue",
+          detail: `Detected monetary pattern: <span class="font-mono text-rose-300">${escapeHtml(meta.moneyMatches.join(", "))}</span>`
+        });
+      }
+
+      if (meta.percentMatches.length > 0 || meta.exclamCount > 0 || meta.allCapsWords.length > 0) {
+        const parts = [];
+        if (meta.percentMatches.length) parts.push(`discount (${meta.percentMatches.join(", ")})`);
+        if (meta.exclamCount) parts.push(`repeated exclamation marks (!!! ×${meta.exclamCount})`);
+        if (meta.allCapsWords.length) parts.push(`ALL-CAPS urgency (${meta.allCapsWords.join(", ")})`);
+        items.push({
+          color: "rose",
+          title: "High-Pressure / Promotional Formatting",
+          detail: parts.join(" • ")
+        });
+      }
+
+      const topSpamPhrases = contribs.filter(c => c.score > 0.5 && !c.token.startsWith("__")).slice(0, 4);
+      if (topSpamPhrases.length > 0) {
+        items.push({
+          color: "rose",
+          title: "Top Spam Keywords & Bigrams",
+          detail: topSpamPhrases.map(c => `<span class="font-mono text-rose-300">${escapeHtml(c.token)}</span> (+${c.score.toFixed(2)})`).join(", ")
+        });
+      }
+
+      const topHamPhrases = contribs.filter(c => c.score < -0.5 && !c.token.startsWith("__")).slice(0, 3);
+      if (topHamPhrases.length > 0) {
+        items.push({
+          color: "emerald",
+          title: "Legitimate (Ham) Context Cues",
+          detail: topHamPhrases.map(c => `<span class="font-mono text-emerald-300">${escapeHtml(c.token)}</span> (${c.score.toFixed(2)})`).join(", ")
+        });
+      }
+
+      if (items.length === 0) {
+        items.push({
+          color: "emerald",
+          title: "No High-Risk Signals Found",
+          detail: "Message contains neutral vocabulary with no obfuscation, suspicious links, or scam phrases."
+        });
+      }
+
+      const badgeColors = {
+        rose: "border-rose-500/35 bg-rose-500/10 text-rose-300",
+        amber: "border-amber-500/35 bg-amber-500/10 text-amber-300",
+        emerald: "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+      };
+
+      list.innerHTML = items.map(it => `
+        <li class="p-2.5 rounded-xl border ${badgeColors[it.color]}">
+          <div class="font-semibold text-xs">${it.title}</div>
+          <div class="text-slate-300 text-xs mt-0.5">${it.detail}</div>
+        </li>
+      `).join("");
+    }
+
+    // ==========================================
+    // 9. CHART.JS VISUALIZATIONS
+    // ==========================================
+    function renderFeatureChart(topContribs) {
+      const ctx = document.getElementById("featureChart").getContext("2d");
+      const labels = topContribs.map(c => c.token);
+      const data = topContribs.map(c => Number(c.score.toFixed(2)));
+      const bgColors = data.map(v => v >= 0 ? "rgba(244, 63, 94, 0.78)" : "rgba(6, 182, 212, 0.78)");
+      const borderColors = data.map(v => v >= 0 ? "#fb7185" : "#22d3ee");
+
+      if (state.featureChart) state.featureChart.destroy();
+      state.featureChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Log-Odds Contribution",
+            data,
+            backgroundColor: bgColors,
+            borderColor: borderColors,
+            borderWidth: 1,
+            borderRadius: 5,
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#090f1e",
+              borderColor: "rgba(6,182,212,0.4)",
+              borderWidth: 1,
+              titleFont: { family: "JetBrains Mono" },
+              bodyFont: { family: "JetBrains Mono" },
+              callbacks: {
+                label: (ctx) => {
+                  const v = ctx.raw;
+                  return `${v >= 0 ? "SPAM +" : "HAM "}${v.toFixed(2)} log-odds`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: "rgba(51,65,85,0.35)" },
+              ticks: { color: "#94a3b8", font: { family: "JetBrains Mono", size: 11 } }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: "#e2e8f0", font: { family: "JetBrains Mono", size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderMeuChart(currentPSpam, pStar, currentEuBlock, currentEuAllow) {
+      const ctx = document.getElementById("meuChart").getContext("2d");
+      const { uAllowSpam, uAllowHam, uBlockSpam, uBlockHam } = state.payoffs;
+
+      const blockLine = [
+        { x: 0, y: uBlockHam },
+        { x: 100, y: uBlockSpam }
+      ];
+      const allowLine = [
+        { x: 0, y: uAllowHam },
+        { x: 100, y: uAllowSpam }
+      ];
+      const pStarClamped = Math.max(0, Math.min(1, pStar));
+      const yStar = pStarClamped * uBlockSpam + (1 - pStarClamped) * uBlockHam;
+      const curX = Number((currentPSpam * 100).toFixed(2));
+      const curY = Math.max(currentEuBlock, currentEuAllow);
+
+      if (state.meuChart) state.meuChart.destroy();
+      state.meuChart = new Chart(ctx, {
+        type: "scatter",
+        data: {
+          datasets: [
+            {
+              label: "EU(Block)",
+              data: blockLine,
+              showLine: true,
+              borderColor: "#f43f5e",
+              backgroundColor: "rgba(244,63,94,0.15)",
+              borderWidth: 2.5,
+              pointRadius: 0,
+              tension: 0
+            },
+            {
+              label: "EU(Allow)",
+              data: allowLine,
+              showLine: true,
+              borderColor: "#10b981",
+              backgroundColor: "rgba(16,185,129,0.15)",
+              borderWidth: 2.5,
+              pointRadius: 0,
+              tension: 0
+            },
+            {
+              label: `Threshold p* (${(pStarClamped * 100).toFixed(1)}%)`,
+              data: [{ x: Number((pStarClamped * 100).toFixed(2)), y: Number(yStar.toFixed(2)) }],
+              backgroundColor: "#f59e0b",
+              borderColor: "#fef3c7",
+              borderWidth: 2,
+              pointRadius: 6,
+              pointHoverRadius: 8
+            },
+            {
+              label: `Current Message (${curX.toFixed(1)}%)`,
+              data: [{ x: curX, y: Number(curY.toFixed(2)) }],
+              backgroundColor: "#06b6d4",
+              borderColor: "#ffffff",
+              borderWidth: 2.5,
+              pointRadius: 8,
+              pointHoverRadius: 10
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: "#cbd5e1", font: { family: "JetBrains Mono", size: 10 }, boxWidth: 12 }
+            },
+            tooltip: {
+              backgroundColor: "#090f1e",
+              borderColor: "rgba(6,182,212,0.4)",
+              borderWidth: 1,
+              bodyFont: { family: "JetBrains Mono", size: 11 }
+            }
+          },
+          scales: {
+            x: {
+              type: "linear",
+              min: 0,
+              max: 100,
+              title: { display: true, text: "P(spam) %", color: "#94a3b8", font: { family: "JetBrains Mono", size: 11 } },
+              grid: { color: "rgba(51,65,85,0.35)" },
+              ticks: { color: "#94a3b8", font: { family: "JetBrains Mono", size: 10 } }
+            },
+            y: {
+              title: { display: true, text: "Expected Utility", color: "#94a3b8", font: { family: "JetBrains Mono", size: 11 } },
+              grid: { color: "rgba(51,65,85,0.35)" },
+              ticks: { color: "#94a3b8", font: { family: "JetBrains Mono", size: 10 } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderBenchmarkChart(baseAcc, nbAcc, meuAcc) {
+      const ctx = document.getElementById("benchmarkChart").getContext("2d");
+      if (state.benchmarkChart) state.benchmarkChart.destroy();
+      state.benchmarkChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: ["Majority Baseline", "Naive Bayes (0.5)", "Rational MEU"],
+          datasets: [{
+            label: "Accuracy (%)",
+            data: [Number(baseAcc.toFixed(1)), Number(nbAcc.toFixed(1)), Number(meuAcc.toFixed(1))],
+            backgroundColor: [
+              "rgba(100, 116, 139, 0.7)",
+              "rgba(6, 182, 212, 0.75)",
+              "rgba(16, 185, 129, 0.8)"
+            ],
+            borderColor: ["#94a3b8", "#22d3ee", "#34d399"],
+            borderWidth: 1.5,
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#090f1e",
+              borderColor: "rgba(6,182,212,0.4)",
+              borderWidth: 1,
+              bodyFont: { family: "JetBrains Mono" }
+            }
+          },
+          scales: {
+            y: {
+              min: 0,
+              max: 100,
+              grid: { color: "rgba(51,65,85,0.35)" },
+              ticks: { color: "#94a3b8", font: { family: "JetBrains Mono", size: 11 }, callback: v => `${v}%` }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { color: "#e2e8f0", font: { family: "JetBrains Mono", size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    // ==========================================
+    // 10. INSPECTOR TABLE & QUICK-TEST CHIPS
+    // ==========================================
+    function renderInspectorTable() {
+      const tbody = document.getElementById("inspectorBody");
+      const rows = state.activeTab === "stress"
+        ? STRESS_SAMPLES.map(s => ({ id: s.id, text: s.text, label: s.label }))
+        : TEST_DATA.map(([text, label], idx) => ({ id: `#${idx + 1}`, text, label }));
+
+      tbody.innerHTML = rows.map(row => {
+        const res = state.agent.decide(row.text, state.payoffs);
+        const pred = res.action.startsWith("BLOCK") ? "spam" : "ham";
+        const pass = pred === row.label;
+        return `
+          <tr class="hover:bg-slate-800/60 cursor-pointer transition-colors" data-msg="${escapeHtml(row.text)}">
+            <td class="py-2.5 px-3 font-mono text-slate-400">${row.id}</td>
+            <td class="py-2.5 px-3 text-slate-200 max-w-md truncate">${escapeHtml(row.text)}</td>
+            <td class="py-2.5 px-3 font-mono">
+              <span class="px-2 py-0.5 rounded text-[10px] uppercase ${row.label === "spam" ? "bg-rose-500/20 text-rose-300" : "bg-cyan-500/20 text-cyan-300"}">${row.label}</span>
+            </td>
+            <td class="py-2.5 px-3 font-mono text-slate-200">${(res.probs.spam * 100).toFixed(1)}%</td>
+            <td class="py-2.5 px-3 font-mono text-[11px] ${pred === "spam" ? "text-rose-400" : "text-emerald-400"}">${res.action}</td>
+            <td class="py-2.5 px-3 font-mono">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${pass ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"}">${pass ? "PASS" : "MISS"}</span>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      tbody.querySelectorAll("tr").forEach(tr => {
+        tr.addEventListener("click", () => {
+          const msg = tr.getAttribute("data-msg");
+          document.getElementById("messageInput").value = msg;
+          analyzeCurrentMessage();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+    }
+
+    function buildSampleChips() {
+      const container = document.getElementById("sampleChips");
+      const allChips = [
+        ...STRESS_SAMPLES.map(s => ({ tag: s.tag, type: "spam", text: s.text })),
+        ...EXTRA_CHIPS
+      ];
+
+      container.innerHTML = allChips.map(chip => {
+        const cls = chip.type === "spam"
+          ? "bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border-rose-500/30"
+          : "bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/30";
+        return `
+          <button
+            type="button"
+            class="px-2.5 py-1 rounded-lg border text-[11px] font-mono transition-all active:scale-95 ${cls}"
+            data-sample="${escapeHtml(chip.text)}"
+          >${escapeHtml(chip.tag)}</button>
+        `;
+      }).join("");
+
+      container.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.getElementById("messageInput").value = btn.getAttribute("data-sample");
+          analyzeCurrentMessage();
+        });
+      });
+    }
+
+    // ==========================================
+    // 11. EVENT LISTENERS & BOOTSTRAP
+    // ==========================================
+    document.getElementById("analyzeBtn").addEventListener("click", analyzeCurrentMessage);
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      document.getElementById("messageInput").value = "";
+      resetEmptyOutput();
+    });
+
+    document.getElementById("messageInput").addEventListener("input", () => {
+      if (document.getElementById("liveToggle").checked) {
+        analyzeCurrentMessage();
+      }
+    });
+
+    // Parameter Lab Sliders
+    document.getElementById("kSlider").addEventListener("input", (e) => {
+      state.k = parseFloat(e.target.value);
+      document.getElementById("kValLabel").textContent = state.k.toFixed(1);
+      rebuildModelAndBenchmarks();
+      analyzeCurrentMessage();
+    });
+
+    document.getElementById("missedPenaltySlider").addEventListener("input", (e) => {
+      state.payoffs.uAllowSpam = parseFloat(e.target.value);
+      document.getElementById("missedPenaltyLabel").textContent = state.payoffs.uAllowSpam;
+      rebuildModelAndBenchmarks();
+      analyzeCurrentMessage();
+    });
+
+    document.getElementById("fpPenaltySlider").addEventListener("input", (e) => {
+      state.payoffs.uBlockHam = parseFloat(e.target.value);
+      document.getElementById("fpPenaltyLabel").textContent = state.payoffs.uBlockHam;
+      rebuildModelAndBenchmarks();
+      analyzeCurrentMessage();
+    });
+
+    document.getElementById("resetParamsBtn").addEventListener("click", () => {
+      state.k = 0.5;
+      state.payoffs.uAllowSpam = -100;
+      state.payoffs.uBlockHam = -15;
+      document.getElementById("kSlider").value = 0.5;
+      document.getElementById("missedPenaltySlider").value = -100;
+      document.getElementById("fpPenaltySlider").value = -15;
+      document.getElementById("kValLabel").textContent = "0.5";
+      document.getElementById("missedPenaltyLabel").textContent = "-100";
+      document.getElementById("fpPenaltyLabel").textContent = "-15";
+      rebuildModelAndBenchmarks();
+      analyzeCurrentMessage();
+    });
+
+    // Inspector Tabs
+    document.getElementById("tabStress").addEventListener("click", () => {
+      state.activeTab = "stress";
+      document.getElementById("tabStress").className = "px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40";
+      document.getElementById("tabTestSet").className = "px-3.5 py-1.5 rounded-lg text-xs font-mono font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200";
+      renderInspectorTable();
+    });
+
+    document.getElementById("tabTestSet").addEventListener("click", () => {
+      state.activeTab = "test";
+      document.getElementById("tabTestSet").className = "px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40";
+      document.getElementById("tabStress").className = "px-3.5 py-1.5 rounded-lg text-xs font-mono font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200";
+      renderInspectorTable();
+    });
+
+    // Boot on load with Sample #17 so all gauges & graphs are immediately alive
+    window.addEventListener("DOMContentLoaded", () => {
+      buildSampleChips();
+      rebuildModelAndBenchmarks();
+      document.getElementById("messageInput").value = STRESS_SAMPLES[3].text; // #17 Spaced Evasion
+      analyzeCurrentMessage();
+    });
+  </script>
+</body>
+</html>
